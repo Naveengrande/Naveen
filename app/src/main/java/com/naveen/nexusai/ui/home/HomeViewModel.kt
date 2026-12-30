@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -73,7 +74,9 @@ class HomeViewModel @Inject constructor(
     val statusText = state.statusText
 
     val routines: StateFlow<List<WorkflowEntity>> =
-        workflows.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        workflows.observeAll()
+            .catch { emit(emptyList()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /* ───────────── weather ───────────── */
     private val _weather = MutableStateFlow<WeatherUi>(WeatherUi.Loading)
@@ -118,7 +121,9 @@ class HomeViewModel @Inject constructor(
                 )
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Throwable, not just Exception: a linkage/serialization Error in the
+                // weather path must show a failed card, not crash the Home screen.
                 WeatherUi.Failed(e.message ?: "Could not reach the weather service.")
             }
         }

@@ -770,22 +770,37 @@ internal fun migratePrompt(stored: String): String {
 @Singleton
 class UserPreferences @Inject constructor(@ApplicationContext context: Context) {
 
-    private val prefs: SharedPreferences = try {
+    // Startup must never crash here: this is constructed during MainActivity injection,
+    // before the first frame. EncryptedSharedPreferences (security-crypto alpha + Tink +
+    // Android Keystore) can fail on real devices in ways Robolectric/debug never sees –
+    // keystore corruption, a keyset that no longer decrypts, OEM keystore bugs – and the
+    // failure may only surface on the first read, not in create(). So probe with a real
+    // read, and fall back to a *separate* plain file: reusing the encrypted file name for
+    // plain prefs would feed ciphertext entries to the plain parser (wrong types/values,
+    // more crashes). The API key simply isn't encrypted in the fallback case.
+    private var prefs: SharedPreferences = createPrefs(context)
+
+    private fun createPrefs(context: Context): SharedPreferences = try {
         val masterKey = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
-        EncryptedSharedPreferences.create(
+        val encrypted = EncryptedSharedPreferences.create(
             context,
             FILE_NAME,
             masterKey,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
         )
+        // Probe: force keyset load + one decrypt round-trip now, inside the guard.
+        encrypted.getString(KEY_MODEL, null)
+        encrypted.all.size
+        encrypted
     } catch (t: Throwable) {
-        // Keystore can be corrupted after a buggy OEM update – fall back to plain prefs
-        // instead of crashing the whole app. The API key simply isn't encrypted in this case.
-        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        plainPrefs(context)
     }
+
+    private fun plainPrefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(FALLBACK_FILE_NAME, Context.MODE_PRIVATE)
 
     /**
  * skills live as .md files in the skills folder (see SkillFolder). The folder is synced at every
@@ -793,14 +808,16 @@ class UserPreferences @Inject constructor(@ApplicationContext context: Context) 
  * the list cached in the preferences.
  */
     private val skillList: List<InstructionProfile> by lazy {
-        val stored = InstructionProfiles.decode(prefs.getString(KEY_INSTRUCTION_PROFILES, null))
-        val seeded = prefs.getBoolean(KEY_SKILLS_SEEDED, false)
-        // null = the folder cannot be used right now → keep the cached list (and retry the seeding next time)
-        val synced = runCatching { SkillFolder.sync(context, stored, DEFAULT_SYSTEM_PROMPT, seed = !seeded) }.getOrNull()
-        if (!seeded && synced != null) prefs.edit().putBoolean(KEY_SKILLS_SEEDED, true).apply()
-        val list = synced ?: stored
-        if (list != stored) prefs.edit().putString(KEY_INSTRUCTION_PROFILES, InstructionProfiles.encode(list)).apply()
-        list
+        runCatching {
+            val stored = InstructionProfiles.decode(prefs.getString(KEY_INSTRUCTION_PROFILES, null))
+            val seeded = prefs.getBoolean(KEY_SKILLS_SEEDED, false)
+            // null = the folder cannot be used right now → keep the cached list (and retry the seeding next time)
+            val synced = runCatching { SkillFolder.sync(context, stored, DEFAULT_SYSTEM_PROMPT, seed = !seeded) }.getOrNull()
+            if (!seeded && synced != null) runCatching { prefs.edit().putBoolean(KEY_SKILLS_SEEDED, true).apply() }
+            val list = synced ?: stored
+            if (list != stored) runCatching { prefs.edit().putString(KEY_INSTRUCTION_PROFILES, InstructionProfiles.encode(list)).apply() }
+            list
+        }.getOrDefault(InstructionProfiles.DEFAULT_LIST)
     }
 
     /** Replaces the skill list (after a refresh / import / edit) and keeps the active id valid. */
@@ -808,7 +825,15 @@ class UserPreferences @Inject constructor(@ApplicationContext context: Context) 
         update { it.copy(instructionProfiles = list, activeInstructionId = InstructionProfiles.activeId(list, it.activeInstructionId)) }
     }
 
-    private val _settings = MutableStateFlow(load())
+    // Guarded load: if reading the (encrypted) prefs throws for any reason, retry once
+    // against the plain fallback file, then fall back to defaults. Launching with
+    // default settings always beats crashing before the first frame.
+    private val _settings = MutableStateFlow(
+        runCatching { load() }.getOrElse {
+            prefs = plainPrefs(context)
+            runCatching { load() }.getOrDefault(UserSettings())
+        }
+    )
     val settings: StateFlow<UserSettings> = _settings.asStateFlow()
 
     /** Synchronous snapshot for code paths that are not in a coroutine (services, tools). */
@@ -1026,6 +1051,8 @@ class UserPreferences @Inject constructor(@ApplicationContext context: Context) 
 
     private companion object {
         const val FILE_NAME = "nexus_secure_prefs"
+        /** Plain-prefs fallback, deliberately a different file from the encrypted one. */
+        const val FALLBACK_FILE_NAME = "nexus_prefs_fallback"
         const val KEY_API_KEY = "gemini_api_key"
         const val KEY_MODEL = "gemini_model"
         /** New key (v1.6.0): the old "live_voice"=true from earlier versions is ignored on purpose. */

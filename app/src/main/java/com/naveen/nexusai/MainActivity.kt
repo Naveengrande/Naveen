@@ -45,9 +45,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Cold-start system splash (dark background + Nexus mark) → hands over to the Compose splash.
-        installSplashScreen()
+        // Guarded: a splash/edge-to-edge failure must never take the whole launch down.
+        runCatching { installSplashScreen() }
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        runCatching { enableEdgeToEdge() }
         // never a black screen: the very first frame already uses the app theme's background
         // (chosen in Settings), not the system night colour, even before Compose draws.
         window.setBackgroundDrawable(ColorDrawable(if (appIsDark()) 0xFF070D1F.toInt() else 0xFFF7F9FC.toInt()))
@@ -83,7 +84,11 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     var consentGiven by remember {
-                        mutableStateOf(getSharedPreferences("play_consent", MODE_PRIVATE).getBoolean("ai_data_consent", false))
+                        mutableStateOf(
+                            runCatching {
+                                getSharedPreferences("play_consent", MODE_PRIVATE).getBoolean("ai_data_consent", false)
+                            }.getOrDefault(false)
+                        )
                     }
                     NexusRoot()
                     if (!consentGiven) {
@@ -110,7 +115,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /** The theme the app will show on this launch – read synchronously so the first frame is right. */
-    private fun appIsDark(): Boolean = when (prefs.settings.value.themeMode) {
+    private fun appIsDark(): Boolean = runCatching { appIsDarkUnsafe() }.getOrDefault(false)
+
+    private fun appIsDarkUnsafe(): Boolean = when (prefs.settings.value.themeMode) {
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM -> (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES

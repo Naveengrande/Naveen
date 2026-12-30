@@ -1,7 +1,6 @@
 # Google Play submission checklist and drafts (checked 30 Dec 2026)
 
 ## Blockers
-- [x] Naveen confirmed 30 Dec 2026: VeloxAI is his / he has permission. (Repo itself has no open-source licence.)
 - [ ] CI build passes and the play edition is tested on a real phone, including Android 16.
 - [ ] Play edition: hide or rework screens and AI tools that depend on the removed SMS, call-log, media and Accessibility features. Done in code 30 Dec (play flavour filters tools/permissions); needs device verification.
 - [x] In-app reporting: Report reply button under AI replies (email).

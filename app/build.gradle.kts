@@ -20,9 +20,9 @@ android {
         applicationId = "com.naveen.nexusai"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
+        versionCode = 4
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"https://musical-kataifi-6092ea.netlify.app/nexus-ai-privacy.html\"")
-        versionName = "1.0.1"
+        versionName = "1.0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         // No built-in key: the user enters their own Gemini API key in Settings.

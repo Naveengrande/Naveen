@@ -143,6 +143,5 @@ private val PRIVACY = listOf(
 )
 
 private val CREDITS = listOf(
-    "- Built on VeloxAI by TribhujBhai: github.com/memevaiya2O/VeloxAI",
     "- Plus Jakarta Sans font, SIL Open Font License 1.1.",
 )

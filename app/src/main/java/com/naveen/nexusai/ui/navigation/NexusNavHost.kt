@@ -301,6 +301,10 @@ fun FloatingGlassNavBar(selected: String, onSelect: (String) -> Unit, hazeState:
                 .clip(RoundedCornerShape(NavBarCorner))
                 .then(
                     if (hazeState != null) Modifier.hazeChild(hazeState) {
+                        // REQUIRED by Haze 1.1.x: without backgroundColor, HazeChildNode.draw
+                        // throws IllegalArgumentException("backgroundColor not specified")
+                        // on the first Home draw – this crashed v1.0.1/v1.0.2 on open.
+                        backgroundColor = glassTint
                         blurRadius = 22.dp
                         tints = listOf(HazeTint(glassTint.copy(alpha = if (dark) 0.42f else 0.50f)))
                         fallbackTint = HazeTint(glassTint.copy(alpha = if (dark) 0.70f else 0.78f))

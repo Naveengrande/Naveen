@@ -2,10 +2,6 @@
 
 **Naveen’s Personal AI Agent** — One Agent. Every Task. Infinite Intelligence.
 
-Built on [VeloxAI](https://github.com/memevaiya2O/VeloxAI) by TribhujBhai. That project has **no open-source
-licence** and asks for permission before reuse. Keep this repository private and do not distribute builds
-until the author has agreed.
-
 ## Build
 
 **GitHub Actions:** push to a private repository. The *Build Android* workflow runs the tests and uploads
