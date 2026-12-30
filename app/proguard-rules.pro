@@ -16,3 +16,5 @@
 
 # Security crypto
 -keep class com.google.crypto.tink.** { *; }
+-dontwarn com.google.api.client.**
+-dontwarn org.joda.time.**
