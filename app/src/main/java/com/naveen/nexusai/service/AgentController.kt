@@ -3,6 +3,7 @@ package com.naveen.nexusai.service
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.naveen.nexusai.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,7 +17,13 @@ class AgentController @Inject constructor(
     private val state: AgentState,
 ) {
     fun startAgent() {
-        runCatching { ContextCompat.startForegroundService(context, Intent(context, AgentForegroundService::class.java)) }
+        // Play edition has no foreground service: voice is in-app only, started as a plain
+        // service while the app is in the foreground. Full edition keeps the FGS.
+        runCatching {
+            val intent = Intent(context, AgentForegroundService::class.java)
+            if (BuildConfig.IS_PLAY) context.startService(intent)
+            else ContextCompat.startForegroundService(context, intent)
+        }
     }
 
     fun stopAgent() {

@@ -13,7 +13,17 @@
     <uses-permission android:name="android.permission.WRITE_CONTACTS" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <!-- Play edition: no foreground service at all. Voice runs only while the app is in the
+         foreground (plain started service, no FGS type), so no FGS declaration/demo is needed. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" tools:node="remove" />
     <application>
         <service android:name="com.naveen.nexusai.service.NexusAccessibilityService" tools:node="remove" />
+        <!-- Replace (not merge) so foregroundServiceType and the special-use property are dropped. -->
+        <service
+            android:name="com.naveen.nexusai.service.AgentForegroundService"
+            android:exported="false"
+            tools:node="replace" />
     </application>
 </manifest>

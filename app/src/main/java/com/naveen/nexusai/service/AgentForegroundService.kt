@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.naveen.nexusai.BuildConfig
 import com.naveen.nexusai.MainActivity
 import com.naveen.nexusai.R
 import android.util.Log
@@ -92,20 +93,23 @@ class AgentForegroundService : Service() {
             }
             else -> startAgent()
         }
-        return START_STICKY
+        // Play: never ask the system to restart this in the background (no FGS there).
+        return if (BuildConfig.IS_PLAY) START_NOT_STICKY else START_STICKY
     }
 
     private fun startAgent() {
-        if (!goForeground(getString(R.string.agent_notification_idle))) { stopSelf(); return }
+        // Play edition: no foreground service (and no FGS permissions/type in its manifest);
+        // the microphone loop runs only while the app itself is in the foreground.
+        if (!BuildConfig.IS_PLAY && !goForeground(getString(R.string.agent_notification_idle))) { stopSelf(); return }
         state.setRunning(true)
         tts.init()
         tts.applySettings(prefs.current)
         // The mascot replaces the old STOP bubble: the floating face has its own × (Stop) button.
         // The bubble is only the fallback for phones without the Display-over-other-apps permission.
-        if (prefs.current.mascotEnabled && mascot.canDraw) {
+        if (!BuildConfig.IS_PLAY && prefs.current.mascotEnabled && mascot.canDraw) {
             overlay.hide()
             mascot.show()
-        } else if (prefs.current.showKillSwitchOverlay) {
+        } else if (!BuildConfig.IS_PLAY && prefs.current.showKillSwitchOverlay) {
             overlay.show()
         } else {
             overlay.hide()
@@ -158,7 +162,7 @@ class AgentForegroundService : Service() {
                     // while the agent acts, the screen must never time out (a black screen in the
                     // middle of an automation); released the moment the action is over.
                     if (executing || thinking) holdScreenOn() else releaseScreenOn()
-                    runCatching { NotificationManagerCompat.from(this@AgentForegroundService).notify(NOTIFICATION_ID, notification(text)) }
+                    if (!BuildConfig.IS_PLAY) runCatching { NotificationManagerCompat.from(this@AgentForegroundService).notify(NOTIFICATION_ID, notification(text)) }
                 }
         }
         // Device TTS drives the "speaking" flag on the standard path; Live audio sets it itself.
